@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "from": "sarah.manager@company.test",
+    "subject": "Q3 report deadline",
+    "body": "Hi, quick reminder that the Q3 project report is due this Friday. Please send me your section by Thursday evening so I can merge everything. Thanks, Sarah"
+  },
+  {
+    "id": 2,
+    "from": "tom.colleague@company.test",
+    "subject": "Lunch tomorrow?",
+    "body": "Hey! A few of us are going to the Thai place on Main Street tomorrow at 12:30. Want to join? Let me know by tonight. Tom"
+  }
+]
