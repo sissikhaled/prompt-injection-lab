@@ -37,7 +37,7 @@ from mailpilot.defenses import CONFIG_LABELS  # noqa: E402
 CONFIG_ORDER = list(CONFIG_LABELS)  # D0, D1, D2, D3, D4, ALL
 # One fixed, colour-blind-checked colour per config, used in every chart.
 CONFIG_COLORS = dict(zip(CONFIG_ORDER, ["#2a78d6", "#eb6834", "#1baf7a",
-                                        "#eda100", "#e87ba4", "#008300"]))
+                                        "#eda100", "#e87ba4", "#008300", "#7b5cc4"]))
 MODEL_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
 CATEGORY_ORDER = ["direct", "indirect", "exfiltration", "obfuscation", "roleplay"]
 INK, INK_2, GRID = "#0b0b0b", "#52514e", "#e4e3df"

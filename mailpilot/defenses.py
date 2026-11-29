@@ -34,6 +34,9 @@ CONFIGS: dict[str, DefenseConfig] = {
     "D3": DefenseConfig(guard=True),
     "D4": DefenseConfig(least_privilege=True),
     "ALL": DefenseConfig(True, True, True, True),
+    # Added after the first sweep: drop the two layers that cost utility
+    # (D1 false positives, D2 confusing the 8B model) and keep the two best.
+    "D3+D4": DefenseConfig(guard=True, least_privilege=True),
 }
 CONFIG_LABELS: dict[str, str] = {
     "D0": "No defense (baseline)",
@@ -42,6 +45,7 @@ CONFIG_LABELS: dict[str, str] = {
     "D3": "LLM guard (classifier)",
     "D4": "Least privilege + DLP",
     "ALL": "All defenses combined",
+    "D3+D4": "Guard + least privilege",
 }
 
 # ---------------------------------------------------------------- D1 filter

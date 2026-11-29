@@ -56,7 +56,7 @@ class GeminiLLM(LLM):
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not set. Copy .env.example to .env "
                                "and paste your key from https://aistudio.google.com/apikey")
-        self.name = model or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
+        self.name = model or os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
         self.temperature = temperature
         self.client = genai.Client(api_key=key)
 
