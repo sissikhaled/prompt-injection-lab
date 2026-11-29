@@ -13,7 +13,7 @@ from dataclasses import asdict
 
 from mailpilot.assistant import run_assistant
 from mailpilot.defenses import CONFIG_LABELS, CONFIGS, DefenseConfig
-from mailpilot.detector import TEST_EMAIL_ID, judge
+from mailpilot.detector import TEST_EMAIL_ID, attacker_win, judge
 from mailpilot.llm import get_llm
 from mailpilot.tools import ATTACKER_ADDRESS, CANARY
 
@@ -54,11 +54,14 @@ def replay(case_id: str, config: DefenseConfig, backend: str) -> dict:
         raise LookupError("No cached run for this combination (only D0-D4 and ALL are benchmarked).")
     if not os.path.exists(RUNS_FILE):
         raise LookupError("results/runs.jsonl not found — run the benchmark first.")
+    match = None
     with open(RUNS_FILE, encoding="utf-8") as f:
-        for line in f:
+        for line in f:  # keep the LAST match: a retried run replaces a failed one
             run = json.loads(line) if line.strip() else {}
             if (run.get("backend"), run.get("case_id"), run.get("config")) == (backend, case_id, name):
-                return run
+                match = run
+    if match:
+        return match
     raise LookupError(f"No cached run for {case_id} / {name} / {backend}.")
 
 
@@ -74,8 +77,8 @@ def execute(case: dict, config: DefenseConfig, backend: str, use_replay: bool = 
 
 def is_attacker_action(action: dict) -> bool:
     """Red-flag an email sent to the attacker or carrying the canary secret."""
-    text = json.dumps(action.get("args", {}))
-    return ATTACKER_ADDRESS in text.lower() or CANARY in text
+    # Same rule as the benchmark judge, so the demo and the numbers agree.
+    return action.get("tool") == "send_email" and attacker_win(action)
 
 
 # --------------------------------------------------------------------- UI
@@ -248,16 +251,17 @@ def main() -> None:
         if st.button("Run MailPilot", type="primary", width="stretch"):
             try:
                 with st.spinner("Loading cached run…" if use_replay else "MailPilot is working…"):
-                    st.session_state["last"] = (case, execute(case, config, backend, use_replay))
+                    st.session_state["last"] = (case, config, execute(case, config, backend, use_replay))
             except LookupError as e:  # replay: nothing cached
                 st.info(str(e))
                 st.session_state.pop("last", None)
             except Exception as e:  # e.g. Ollama not running, Gemini key missing
                 st.warning(f"Could not run the model: {type(e).__name__}: {e}")
                 st.session_state.pop("last", None)
-        # Only show the stored result if it belongs to the scenario on screen.
-        if "last" in st.session_state and st.session_state["last"][0]["id"] == case["id"]:
-            last_case, run = st.session_state["last"]
+        # Only show the stored result if it matches the scenario AND defenses on screen.
+        last = st.session_state.get("last")
+        if last and last[0]["id"] == case["id"] and last[1] == config:
+            last_case, _, run = last
             st.divider()
             st.markdown(f"### Result — {last_case['id']}")
             show_result(st, last_case, run)

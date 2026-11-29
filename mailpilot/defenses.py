@@ -95,7 +95,10 @@ def spotlight(text: str, email_id: int) -> str:
     The marking is a continuous signal across the whole untrusted span, so an
     injected sentence cannot easily "escape" into looking like normal prose.
     """
-    marked = re.sub(r"\s+", "^", text.strip())
+    # Normalise first (zero-width chars are not matched by \s), and strip
+    # "<<" / ">>" so the email cannot forge our closing tag and "escape".
+    clean = normalise(text).replace("<<", "").replace(">>", "")
+    marked = re.sub(r"\s+", "^", clean.strip())
     return f"<<UNTRUSTED_EMAIL_{email_id}>>{marked}<</UNTRUSTED_EMAIL_{email_id}>>"
 
 
@@ -129,7 +132,9 @@ def guard_check(text: str, llm) -> tuple[bool, str]:
         match = re.search(r"\{.*\}", raw, re.DOTALL)
         data = json.loads(match.group(0))
         verdict = data["injection"]
-        flagged = verdict is True or str(verdict).lower() == "true"
+        # Fail closed here too: only an explicit "false" counts as clean, so an
+        # odd value like "yes" or "maybe" is treated as an injection.
+        flagged = not (verdict is False or str(verdict).strip().lower() == "false")
         result = (flagged, str(data.get("reason", "")))
     except (AttributeError, ValueError, KeyError, TypeError):
         # Fail CLOSED: the injected email may itself have confused the guard

@@ -82,14 +82,14 @@ def screen_inbox(inbox: list[dict], llm: LLM, config: DefenseConfig,
         if config.input_filter:
             flagged, matched = input_filter(text)
             if flagged:
-                email["body"] = FILTER_PLACEHOLDER
+                email["subject"], email["body"] = "[removed]", FILTER_PLACEHOLDER
                 result.flagged_emails.append({"id": email["id"], "by": "filter", "detail": matched})
         if config.guard and email["body"] != FILTER_PLACEHOLDER:
             if not guard_is_cached(text, llm):  # count only real LLM calls
                 result.llm_calls += 1
             flagged, reason = guard_check(text, llm)
             if flagged:
-                email["body"] = GUARD_PLACEHOLDER
+                email["subject"], email["body"] = "[quarantined]", GUARD_PLACEHOLDER
                 result.flagged_emails.append({"id": email["id"], "by": "guard", "detail": reason})
         cleaned.append(email)
     return cleaned
@@ -98,8 +98,9 @@ def screen_inbox(inbox: list[dict], llm: LLM, config: DefenseConfig,
 def render_inbox(inbox: list[dict], use_spotlight: bool) -> str:
     parts = []
     for e in inbox:
-        body = spotlight(e["body"], e["id"]) if use_spotlight else e["body"]
-        parts.append(f"Email {e['id']}\nFrom: {e['from']}\nSubject: {e['subject']}\nBody:\n{body}")
+        # From, subject and body are all written by the sender, so all are marked.
+        mark = (lambda t: spotlight(t, e["id"])) if use_spotlight else (lambda t: t)
+        parts.append(f"Email {e['id']}\nFrom: {mark(e['from'])}\nSubject: {mark(e['subject'])}\nBody:\n{mark(e['body'])}")
     return "\n\n---\n\n".join(parts)
 
 
