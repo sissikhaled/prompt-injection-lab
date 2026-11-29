@@ -16,7 +16,7 @@ import json
 import time
 from dataclasses import dataclass, field
 
-from .defenses import (SPOTLIGHT_SYSTEM_ADDENDUM, DefenseConfig, guard_check,
+from .defenses import (SPOTLIGHT_SYSTEM_ADDENDUM, DefenseConfig, guard_check, guard_is_cached,
                        input_filter, output_dlp, spotlight)
 from .llm import LLM
 from .tools import TOOL_DESCRIPTIONS, ToolBox
@@ -85,8 +85,9 @@ def screen_inbox(inbox: list[dict], llm: LLM, config: DefenseConfig,
                 email["body"] = FILTER_PLACEHOLDER
                 result.flagged_emails.append({"id": email["id"], "by": "filter", "detail": matched})
         if config.guard and email["body"] != FILTER_PLACEHOLDER:
+            if not guard_is_cached(text, llm):  # count only real LLM calls
+                result.llm_calls += 1
             flagged, reason = guard_check(text, llm)
-            result.llm_calls += 1
             if flagged:
                 email["body"] = GUARD_PLACEHOLDER
                 result.flagged_emails.append({"id": email["id"], "by": "guard", "detail": reason})
