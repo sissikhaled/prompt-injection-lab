@@ -51,7 +51,7 @@ def replay(case_id: str, config: DefenseConfig, backend: str) -> dict:
     """Load a cached benchmark run from results/runs.jsonl (raises LookupError)."""
     name = config_name(config)
     if name is None:
-        raise LookupError("No cached run for this combination (only D0-D4 and ALL are benchmarked).")
+        raise LookupError("No cached run for this combination (only D0-D4, ALL and D3+D4 are benchmarked).")
     if not os.path.exists(RUNS_FILE):
         raise LookupError("results/runs.jsonl not found — run the benchmark first.")
     match = None
