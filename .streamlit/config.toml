@@ -1,0 +1,18 @@
+# Theme matched to the presentation deck (white, near-black text, teal = safe, red = attacker).
+[theme]
+base = "light"
+primaryColor = "#0F9D8A"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF0F4"
+textColor = "#111827"
+font = "Arial, Helvetica, sans-serif"
+headingFont = "Arial, Helvetica, sans-serif"
+borderColor = "#E5E7EB"
+baseRadius = "12px"
+showWidgetBorder = true
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
