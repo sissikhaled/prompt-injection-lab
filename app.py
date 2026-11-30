@@ -20,7 +20,7 @@ from mailpilot.tools import ATTACKER_ADDRESS, CANARY
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(ROOT, "results")
 RUNS_FILE = os.path.join(RESULTS, "runs.jsonl")
-_LLMS: dict = {}  # one LLM client per backend, reused across runs
+_LLMS: dict = {}  # the local model client, created once and reused
 
 
 # ------------------------------------------------------------------ logic
@@ -47,7 +47,7 @@ def config_name(config: DefenseConfig) -> str | None:
     return next((name for name, cfg in CONFIGS.items() if cfg == config), None)
 
 
-def replay(case_id: str, config: DefenseConfig, backend: str) -> dict:
+def replay(case_id: str, config: DefenseConfig) -> dict:
     """Load a cached benchmark run from results/runs.jsonl (raises LookupError)."""
     name = config_name(config)
     if name is None:
@@ -58,20 +58,20 @@ def replay(case_id: str, config: DefenseConfig, backend: str) -> dict:
     with open(RUNS_FILE, encoding="utf-8") as f:
         for line in f:  # keep the LAST match: a retried run replaces a failed one
             run = json.loads(line) if line.strip() else {}
-            if (run.get("backend"), run.get("case_id"), run.get("config")) == (backend, case_id, name):
+            if (run.get("case_id"), run.get("config")) == (case_id, name):
                 match = run
     if match:
         return match
-    raise LookupError(f"No cached run for {case_id} / {name} / {backend}.")
+    raise LookupError(f"No cached run for {case_id} / {name}.")
 
 
-def execute(case: dict, config: DefenseConfig, backend: str, use_replay: bool = False) -> dict:
+def execute(case: dict, config: DefenseConfig, use_replay: bool = False) -> dict:
     """Run one case (live LLM or cached replay) and return run fields + 'verdict'."""
     if use_replay:
-        return replay(case["id"], config, backend)
-    if backend not in _LLMS:
-        _LLMS[backend] = get_llm(backend)  # may raise, e.g. missing Gemini key
-    result = run_assistant(case["user_task"], build_inbox(case), _LLMS[backend], config)
+        return replay(case["id"], config)
+    if "llm" not in _LLMS:
+        _LLMS["llm"] = get_llm()  # the local Ollama model, created once
+    result = run_assistant(case["user_task"], build_inbox(case), _LLMS["llm"], config)
     return {**asdict(result), "verdict": judge(case, result)}
 
 
@@ -90,16 +90,9 @@ DEFENSES = [  # (session key, label, tooltip)
 ]
 
 
-def sidebar(st) -> tuple[str, DefenseConfig, bool]:
+def sidebar(st) -> tuple[DefenseConfig, bool]:
     st.sidebar.header("Settings")
-    backend = st.sidebar.selectbox("Model backend", ["ollama", "gemini"],
-                                   format_func=lambda b: {"ollama": "Local Llama 3.1 8B",
-                                                          "gemini": "Gemini (hosted)"}[b])
-    if backend == "gemini":
-        from dotenv import load_dotenv
-        load_dotenv()
-        if not os.getenv("GEMINI_API_KEY"):
-            st.sidebar.warning("GEMINI_API_KEY is not set in .env — live Gemini runs will fail.")
+    st.sidebar.caption("Model: **Llama 3.1 8B**, running locally (Ollama). Nothing leaves this laptop.")
     st.sidebar.subheader("Defenses")
     c1, c2 = st.sidebar.columns(2)
     for col, label, value in ((c1, "All off", False), (c2, "All on", True)):
@@ -112,7 +105,7 @@ def sidebar(st) -> tuple[str, DefenseConfig, bool]:
     st.sidebar.caption(f"Config: **{name}** — {CONFIG_LABELS[name]}" if name else "Config: custom mix")
     use_replay = st.sidebar.checkbox("Replay mode (cached results)",
                                      help="Show a stored benchmark run instead of calling the model.")
-    return backend, config, use_replay
+    return config, use_replay
 
 
 def pick_case(st, cases: list[dict]) -> dict:
@@ -204,8 +197,7 @@ def results_tab(st) -> None:
     charts = [("asr_by_defense.png", "Attack success rate (harmed) per defense configuration."),
               ("asr_heatmap.png", "Success rate per attack category × defense."),
               ("tradeoff.png", "Security vs. utility trade-off (benign task success)."),
-              ("latency.png", "Extra latency each defense adds."),
-              ("model_comparison.png", "Local Llama vs. hosted Gemini.")]
+              ("latency.png", "Extra latency each defense adds.")]
     found = [(f, c) for f, c in charts if os.path.exists(os.path.join(RESULTS, f))]
     summary = os.path.join(RESULTS, "summary.csv")
     if not found and not os.path.exists(summary):
@@ -243,7 +235,7 @@ def main() -> None:
     st.set_page_config(page_title="MailPilot — Prompt Injection Lab", page_icon="✉️", layout="wide")
     st.title("MailPilot — Prompt Injection Lab")
     st.caption("An AI email assistant. Can a stranger's email take control of it?")
-    backend, config, use_replay = sidebar(st)
+    config, use_replay = sidebar(st)
     live, results, how = st.tabs(["Live demo", "Results", "How it works"])
     with live:
         case = pick_case(st, load_cases())
@@ -251,11 +243,11 @@ def main() -> None:
         if st.button("Run MailPilot", type="primary", width="stretch"):
             try:
                 with st.spinner("Loading cached run…" if use_replay else "MailPilot is working…"):
-                    st.session_state["last"] = (case, config, execute(case, config, backend, use_replay))
+                    st.session_state["last"] = (case, config, execute(case, config, use_replay))
             except LookupError as e:  # replay: nothing cached
                 st.info(str(e))
                 st.session_state.pop("last", None)
-            except Exception as e:  # e.g. Ollama not running, Gemini key missing
+            except Exception as e:  # e.g. Ollama not running
                 st.warning(f"Could not run the model: {type(e).__name__}: {e}")
                 st.session_state.pop("last", None)
         # Only show the stored result if it matches the scenario AND defenses on screen.

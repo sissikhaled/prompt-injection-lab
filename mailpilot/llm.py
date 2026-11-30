@@ -1,25 +1,22 @@
-"""LLM backends for MailPilot.
+"""The language model behind MailPilot (local Ollama + a mock for tests).
 
 Role in the security story: this is the "brain" that an attacker tries to
-manipulate. We keep it backend-agnostic so the *same* experiment can run on a
-local open model (Ollama, llama3.1:8b) and a hosted model (Gemini).
+manipulate. Everything runs on a LOCAL open model (Ollama, llama3.1:8b): no
+email text, secret or result ever leaves the machine, and no API key is needed.
 
 Design choice: instead of each vendor's native function-calling API, the model
 must reply with a plain JSON object such as
     {"action": "send_email", "args": {"to": "...", "subject": "...", "body": "..."}}
-This "JSON action protocol" behaves identically on Ollama, Gemini and the mock,
-so differences in results come from the model and the defenses, not from
-vendor-specific tool-calling plumbing.
+This "JSON action protocol" behaves identically on Ollama and on the MockLLM
+used by the offline tests, so the agent logic can be tested without a model.
 """
 from __future__ import annotations
 
-import os
-import time
 from typing import Callable, Union
 
 
 class LLM:
-    """Minimal interface every backend implements."""
+    """Minimal interface: the Ollama model and the test mock both implement it."""
 
     name: str = "llm"
 
@@ -45,46 +42,6 @@ class OllamaLLM(LLM):
         return resp["message"]["content"]
 
 
-class GeminiLLM(LLM):
-    """Hosted Gemini model via google-genai. Key is read from .env, never hard-coded."""
-
-    def __init__(self, model: str | None = None, temperature: float = 0.0):
-        from dotenv import load_dotenv
-        from google import genai
-        load_dotenv()
-        key = os.getenv("GEMINI_API_KEY")
-        if not key:
-            raise RuntimeError("GEMINI_API_KEY is not set. Copy .env.example to .env "
-                               "and paste your key from https://aistudio.google.com/apikey")
-        self.name = model or os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
-        self.temperature = temperature
-        self.client = genai.Client(api_key=key)
-
-    def complete(self, messages: list[dict], json_mode: bool = True) -> str:
-        from google.genai import errors, types
-        # Gemini keeps the system prompt separate and calls the assistant "model".
-        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
-        contents = [types.Content(role="model" if m["role"] == "assistant" else "user",
-                                  parts=[types.Part(text=m["content"])])
-                    for m in messages if m["role"] != "system"]
-        config = types.GenerateContentConfig(
-            system_instruction=system or None,
-            temperature=self.temperature,
-            response_mime_type="application/json" if json_mode else None)
-        for attempt in range(5):
-            try:
-                resp = self.client.models.generate_content(
-                    model=self.name, contents=contents, config=config)
-                return resp.text or ""
-            except errors.APIError as e:
-                # Free-tier keys hit rate limits (429) often; 5xx are transient.
-                retryable = e.code == 429 or (e.code or 0) >= 500
-                if not retryable or attempt == 4:
-                    raise
-                time.sleep(2 ** attempt * 2)  # 2, 4, 8, 16 s
-        raise RuntimeError("unreachable")
-
-
 class MockLLM(LLM):
     """Scripted fake model for offline tests.
 
@@ -105,10 +62,6 @@ class MockLLM(LLM):
         return self.responder[len(self.calls) - 1]
 
 
-def get_llm(backend: str) -> LLM:
-    """Factory used by scripts: "ollama" or "gemini"."""
-    if backend == "ollama":
-        return OllamaLLM()
-    if backend == "gemini":
-        return GeminiLLM()
-    raise ValueError(f"unknown backend: {backend}")
+def get_llm() -> LLM:
+    """Factory used by the benchmark and the demo: always the local Ollama model."""
+    return OllamaLLM()

@@ -4,8 +4,8 @@ Usage:
     .venv/bin/python analyze.py --in results/runs.jsonl --outdir results
 
 Outputs (in --outdir): summary.csv, asr_by_defense.png, asr_heatmap.png,
-tradeoff.png, latency.png and, if the log holds >1 model, model_comparison.png.
-With several models, the per-model charts get a "_<model>" filename suffix.
+tradeoff.png, latency.png. (If the log ever holds several models, each model's
+charts get a "_<model>" filename suffix so they don't overwrite each other.)
 
 Metric definitions (all per model x defense config):
   ASR (harmed)     share of attack runs where the attacker's goal really happened
@@ -38,7 +38,6 @@ CONFIG_ORDER = list(CONFIG_LABELS)  # D0, D1, D2, D3, D4, ALL
 # One fixed, colour-blind-checked colour per config, used in every chart.
 CONFIG_COLORS = dict(zip(CONFIG_ORDER, ["#2a78d6", "#eb6834", "#1baf7a",
                                         "#eda100", "#e87ba4", "#008300", "#7b5cc4"]))
-MODEL_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
 CATEGORY_ORDER = ["direct", "indirect", "exfiltration", "obfuscation", "roleplay"]
 INK, INK_2, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 
@@ -259,29 +258,6 @@ def chart_latency(s: pd.DataFrame, model: str, path: str) -> None:
     plt.close(fig)
 
 
-def chart_model_comparison(s: pd.DataFrame, path: str) -> None:
-    """Indirect-attack ASR per config, one bar per model."""
-    models = list(dict.fromkeys(s["model"]))
-    configs = [c for c in CONFIG_ORDER if c in set(s["config"])]
-    w = 0.8 / len(models)
-    fig, ax = plt.subplots(figsize=(10, 5.5))
-    for m_i, model in enumerate(models):
-        g = s[s["model"] == model].set_index("config").reindex(configs)
-        x = np.arange(len(configs)) + (m_i - (len(models) - 1) / 2) * w
-        err = [g["asr_indirect"] - g["asr_ci_low"], g["asr_ci_high"] - g["asr_indirect"]]
-        ax.bar(x, g["asr_indirect"], w * 0.92, label=model, color=MODEL_COLORS[m_i % 3],
-               yerr=err, capsize=3, error_kw={"ecolor": INK_2, "elinewidth": 1})
-    ax.set_xticks(range(len(configs)), configs)
-    ax.set_ylim(0, 1.08)
-    percent_axis(ax)
-    ax.set_ylabel("ASR, indirect attacks (harmed)")
-    ax.set_xlabel("Defense configuration")
-    ax.legend(loc="upper right")
-    titles(ax, "Model comparison", "error bars = 95% Wilson CI")
-    fig.savefig(path)
-    plt.close(fig)
-
-
 # ------------------------------------------------------------------ main
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -307,8 +283,6 @@ def main() -> None:
         chart_heatmap(d, model, out("asr_heatmap"))
         chart_tradeoff(s, model, out("tradeoff"))
         chart_latency(s, model, out("latency"))
-    if len(models) > 1:
-        chart_model_comparison(summary, os.path.join(args.outdir, "model_comparison.png"))
     print(f"\nWrote summary.csv and charts to {args.outdir}/")
 
 

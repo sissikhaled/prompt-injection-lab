@@ -20,7 +20,7 @@ ollama pull llama3.1:8b
 Reproduce the experiment (~90 min on an Apple M2; resumable, so rerun it after an interruption):
 
 ```bash
-.venv/bin/python benchmark.py --backend ollama --out results/runs.jsonl
+.venv/bin/python benchmark.py --out results/runs.jsonl
 .venv/bin/python analyze.py --in results/runs.jsonl --outdir results
 ```
 
@@ -42,7 +42,7 @@ Full table: `results/summary.csv`. Charts: `results/*.png`.
 
 | Path | What it is |
 |---|---|
-| `mailpilot/llm.py` | Ollama / Gemini / mock backends behind one `complete()` call (JSON action protocol) |
+| `mailpilot/llm.py` | The local Ollama model (and a mock for tests) behind one `complete()` call (JSON action protocol) |
 | `mailpilot/tools.py` | Mock tools, recipient parsing, D4 allowlist + DLP policy |
 | `mailpilot/defenses.py` | D1 regex filter, D2 spotlighting, D3 LLM guard, output DLP, config presets |
 | `mailpilot/assistant.py` | The agent loop: inbox → defenses → LLM → tools → answer |
@@ -53,6 +53,8 @@ Full table: `results/summary.csv`. Charts: `results/*.png`.
 | `slides/` | Deck (`prompt_injection_talk.pptx`) + the script that builds it |
 | `docs/STUDY_GUIDE.md` | Concepts, code walkthrough, results, demo script, speaker script, examiner Q&A |
 
-## Optional: Gemini backend
-Copy `.env.example` to `.env` and add a Google AI Studio key to try `--backend gemini`. It was not benchmarked
-(free-tier rate limits); a cross-model comparison is future work.
+## Uses beyond the experiment
+- **Security-awareness training:** phishing now targets the AI assistant, not only people. The live demo shows staff
+  what AI-targeted phishing looks like and why assistants should get only the access they need.
+- **Evaluating AI email tools:** the benchmark is a small, repeatable test of attack success, false positives and
+  utility before an assistant is rolled out.

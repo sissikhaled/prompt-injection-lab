@@ -700,12 +700,14 @@ def s9_tradeoff(prs):
          [[("Guard spots the trap", {"color": WHITE, "bold": True}),
            (" · least privilege is the safety net", {"color": CYAN})]],
          size=14, anchor=MSO_ANCHOR.MIDDLE)
-    # other configs
-    text(s, 7.55, 3.8, 5.2, 1.25,
-         [[("Regex filter: ", {"bold": True}), ("flags 50% of legitimate email", {})],
-          [("Spotlighting: ", {"bold": True}), ("70% utility, ~3× slower", {})],
-          [("All four: ", {"bold": True}), ("0% attacks, 50% utility", {})]],
-         size=18, space_after=4)
+    # practical use: security-awareness training (the other configs' numbers are in the chart + notes)
+    box(s, 7.55, 3.75, 5.2, 1.25, fill=CARD, line=CYAN, line_w=1.5,
+        shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.08)
+    text(s, 7.8, 3.8, 4.8, 1.15,
+         [[("Also a training tool", {"bold": True, "color": NAVY, "size": 18})],
+          [("Phishing now targets the AI, not only people. Use this lab in "
+            "security-awareness training, and to test AI email tools before rollout.", {})]],
+         size=15, color=INK, space_after=3)
     # limitations
     box(s, 7.55, 5.15, 5.2, 1.75, fill=CARD, line=LINE, shape=MSO_SHAPE.ROUNDED_RECTANGLE,
         radius=0.08)
@@ -716,16 +718,19 @@ def s9_tradeoff(prs):
             "direct attacks bypass email filters", {})]],
          size=15, color=MUTED, space_after=3)
     slide_number(s, 9)
-    notes(s, """[8:15–9:10]
-    Lower left is best. The regex filter blocks little and flags half of the legitimate
-    emails. Spotlighting hurt our small model: 70 percent utility, three times slower.
-    All four layers: zero attacks, but only half the utility.
-    So I recommend the guard to spot the trap, and least privilege as the safety net. On
-    indirect attacks they score the same as the guard alone, because the guard caught
-    every exfiltration. But least privilege cut direct attacks from 100 to 60 percent, and
-    it protects you on the day the guard misses.
-    Limits: one small model, synthetic emails, my own attacks, only 20 of them, and I
-    chose this pair after seeing the first results.""")
+    notes(s, """[8:15–9:15]
+    Lower left is best. The regex filter flags half of all legitimate email, spotlighting
+    confused our small model, and all four layers together cost half the utility.
+    So I recommend the guard to spot the trap, and least privilege as the safety net. Least
+    privilege cut direct attacks from 100 to 60 percent, and it protects you on the day the
+    guard misses.
+    This lab is also useful outside research. Phishing training teaches people to spot a bad
+    email. Now the attacker can phish the AI instead, with a line the person never reads.
+    Companies can use this demo in security-awareness training, and run the benchmark on an
+    AI email tool before they roll it out.
+    Limits: one small model, synthetic emails, my own 20 attacks, and I picked this pair
+    after seeing the first results.""")
+
 
 
 def s10_closing(prs):
@@ -747,7 +752,7 @@ def s10_closing(prs):
          size=28, bold=True, line_spacing=1.05, name="Closing line")
     text(s, 0.7, 6.2, 6.1, 0.55, "Questions?", size=26, bold=True, color=WHITE)
     inbox_mock(s, closing=True)
-    notes(s, """[9:10–10:00]
+    notes(s, """[9:15–10:00]
     So, back to tomorrow morning. You ask your AI: "Summarise my inbox."
     That email will still be there. And your AI will still read it. Reading untrusted
     text is the whole job of an email assistant.

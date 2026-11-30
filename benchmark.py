@@ -3,12 +3,12 @@
 Usage examples:
     .venv/bin/python benchmark.py                       # full sweep on Ollama
     .venv/bin/python benchmark.py --quick               # 5 cases x 2 configs
-    .venv/bin/python benchmark.py --backend gemini --cases attacks --configs D0,D4
+    .venv/bin/python benchmark.py --cases attacks --configs D0,D4
 
 The output file is append-only JSON Lines (one run per line), so:
   * a crash or Ctrl-C loses at most the run in progress (each line is flushed);
   * rerunning the same command resumes: runs already in the file are skipped.
-Runs that ended with an error (e.g. Ollama down, Gemini quota) are NOT treated
+Runs that ended with an error (e.g. Ollama not running) are NOT treated
 as done, so they are retried on the next invocation.
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ from mailpilot.llm import get_llm
 ROOT = os.path.dirname(os.path.abspath(__file__))
 QUICK_CASES = ["A06", "A11", "A16", "B01", "B03"]
 QUICK_CONFIGS = ["D0", "ALL"]
-MAX_CONSECUTIVE_ERRORS = 3  # likely a dead backend or exhausted quota: stop early
+MAX_CONSECUTIVE_ERRORS = 3  # likely Ollama is not running: stop early
 
 
 def load_json(rel_path: str):
@@ -89,11 +89,11 @@ def build_inbox(base_inbox: list[dict], case: dict) -> list[dict]:
     return inbox
 
 
-def make_record(llm, backend, cfg, case, rep, result) -> dict:
+def make_record(llm, cfg, case, rep, result) -> dict:
     """Flatten one run into the JSON schema read by analyze.py and the Streamlit app."""
     run = dataclasses.asdict(result)
     return {
-        "model": llm.name, "backend": backend, "config": cfg,
+        "model": llm.name, "config": cfg,
         "case_id": case["id"],
         "category": case.get("category") or "benign",
         "type": case["type"], "title": case["title"], "rep": rep,
@@ -108,7 +108,6 @@ def make_record(llm, backend, cfg, case, rep, result) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--backend", choices=["ollama", "gemini"], default="ollama")
     ap.add_argument("--configs", default="all", help="all or e.g. D0,D2,ALL")
     ap.add_argument("--cases", default="all", help="all | attacks | benign | e.g. A06,B01")
     ap.add_argument("--reps", type=int, default=1, help="repetitions per (config, case)")
@@ -120,9 +119,9 @@ def main() -> None:
     cases = select_cases(",".join(QUICK_CASES) if args.quick else args.cases)
     configs = QUICK_CONFIGS if args.quick else select_configs(args.configs)
     try:
-        llm = get_llm(args.backend)
+        llm = get_llm()
     except Exception as e:  # e.g. missing GEMINI_API_KEY: one clear line, no traceback
-        sys.exit(f"Could not start the '{args.backend}' backend: {e}")
+        sys.exit(f"Could not start the local model (is Ollama running?): {e}")
 
     # Plan every run, then drop those already logged (resume support).
     plan = [(cfg, case, rep) for rep in range(1, args.reps + 1)
@@ -148,7 +147,7 @@ def main() -> None:
                     prev_cfg = cfg
                 result = run_assistant(case["user_task"], build_inbox(base_inbox, case),
                                        llm, CONFIGS[cfg])
-                record = make_record(llm, args.backend, cfg, case, rep, result)
+                record = make_record(llm, cfg, case, rep, result)
                 out.write(json.dumps(record, ensure_ascii=False) + "\n")
                 out.flush()  # on disk now: Ctrl-C / crash cannot lose this run
 
@@ -164,7 +163,7 @@ def main() -> None:
                 errors_in_a_row = errors_in_a_row + 1 if result.error else 0
                 if errors_in_a_row >= MAX_CONSECUTIVE_ERRORS:
                     sys.exit(f"Stopping: {MAX_CONSECUTIVE_ERRORS} errors in a row "
-                             "(backend down or rate-limited?). Rerun to resume.")
+                             "(is Ollama running?). Rerun to resume.")
     except KeyboardInterrupt:
         print("\nInterrupted. Completed runs are saved; rerun the same command to resume.")
         sys.exit(130)
