@@ -4,7 +4,7 @@ A small, local AI email assistant ("MailPilot") is attacked with **indirect prom
 emails it reads. Four defenses are added one layer at a time, and each is **measured** for attack success, false
 positives, utility and latency.
 
-> Your AI will still read that email. Make sure it can't act on it.
+> Your agent will still read that email. Make sure it can't act on it.
 
 All tools are mocks: no real email is ever sent. Everything runs locally on Ollama (`llama3.1:8b`).
 
