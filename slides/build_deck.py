@@ -16,8 +16,11 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
 
+import os
+
 HERE = Path(__file__).resolve().parent
-OUT = HERE / "prompt_injection_talk.pptx"
+OUT = Path(os.environ.get("DECK_OUT", HERE / "prompt_injection_talk.pptx"))
+NO_DECOR = os.environ.get("NO_DECOR") == "1"   # used only to check decor/content overlap
 
 # ---------------------------------------------------------------- palette
 WHITE = "FFFFFF"
@@ -29,7 +32,10 @@ GREY = "9CA3AF"        # neutral strokes, neutral bars
 GREY_LIGHT = "E5E7EB"  # dividers, ghost bars, avatars
 GREY_TEXT = "6B7280"   # small grey text (darker than GREY so it reads on a projector)
 BLUE = "2563EB"        # "your words" (slide 6 only)
-YELLOW = "FDE68A"      # highlighter (slide 13 only)
+YELLOW = "FDE68A"      # highlighter (slide 14 only)
+NAVY = "1E2A4A"        # decor only
+TINT_TEAL = "E6F4F1"   # decor only
+TINT_GREY = "EEF0F4"   # decor only
 
 FONT = "Arial"
 W, H = 13.333, 7.5
@@ -42,12 +48,76 @@ def rgb(hex_: str) -> RGBColor:
 
 
 # ---------------------------------------------------------------- low-level helpers
+CURRENT = {"variant": None}   # set by main() before each slide function runs
+
+
 def new_slide(prs, bg=WHITE):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     fill = s.background.fill
     fill.solid()
     fill.fore_color.rgb = rgb(bg)
+    if CURRENT["variant"]:
+        decor(s, CURRENT["variant"])
     return s
+
+
+# ---------------------------------------------------------------- decor (corner geometry)
+# Flat shapes tucked into corners/edges, bleeding off the slide. Same vocabulary and sizes
+# everywhere; they never touch the sentence or the visual.
+def disc(slide, cx, cy, r, fill):
+    return box(slide, cx - r, cy - r, 2 * r, 2 * r, fill=fill, shape=MSO_SHAPE.OVAL)
+
+
+def ring(slide, cx, cy, r, color, width=1.5):
+    return box(slide, cx - r, cy - r, 2 * r, 2 * r, line=color, line_w=width,
+               shape=MSO_SHAPE.OVAL)
+
+
+def dot_grid(slide, x, y, color=NAVY, n=3, gap=0.19, d=0.075):
+    for i in range(n):
+        for j in range(n):
+            disc(slide, x + j * gap, y + i * gap, d / 2, color)
+
+
+def triangle(slide, cx, cy, s, color=RED, rotation=0):
+    return box(slide, cx - s / 2, cy - s / 2, s, s * 0.87, fill=color,
+               shape=MSO_SHAPE.ISOSCELES_TRIANGLE, rotation=rotation)
+
+
+Q_BIG, Q_MID, D_SMALL, RING_R = 1.2, 0.9, 0.38, 0.75
+
+
+def decor(slide, variant):
+    if NO_DECOR:
+        return
+    if variant == "A":      # navy quarter-circle bottom-right, teal dot on its rim, teal ring top-right
+        disc(slide, W, H, Q_BIG, NAVY)
+        disc(slide, W - Q_BIG * 0.17, H - Q_BIG * 0.985, D_SMALL * 0.55, TEAL)
+        ring(slide, W, 0, RING_R, TEAL)
+    elif variant == "B":    # pale teal quarter bottom-left, navy edge dot right, navy ring top-right
+        disc(slide, 0, H, Q_MID, TINT_TEAL)
+        disc(slide, W, 2.6, D_SMALL * 0.8, NAVY)
+        ring(slide, W, 0, RING_R, NAVY)
+        triangle(slide, W - 0.45, H - 0.45, 0.22, RED)
+    elif variant == "C":    # navy quarter bottom-left, teal edge dot right, ring top-left, dots
+        disc(slide, 0, H, Q_MID, NAVY)
+        disc(slide, W, 6.0, D_SMALL, TEAL)
+        ring(slide, 0, 0, RING_R * 0.7, TEAL)
+        dot_grid(slide, W - 0.75, H - 0.75)
+    elif variant == "D":    # the inbox-story slides: navy quarter top-right, teal edge dot, dots
+        disc(slide, W, 0, Q_MID, NAVY)
+        disc(slide, W, 6.0, D_SMALL, TEAL)
+        dot_grid(slide, 0.28, H - 0.55)
+    elif variant == "dark":  # Live demo: thin lines only
+        ring(slide, W, H, 1.7, TEAL, width=2)
+        ring(slide, W, H, 1.1, TEAL, width=1)
+        ring(slide, 0, 0, 0.8, WHITE, width=1.5)
+    elif variant == "title":
+        disc(slide, 11.4, 3.75, 2.95, NAVY)
+        disc(slide, 8.75, 5.75, 0.85, TEAL)
+        ring(slide, 8.75, 5.75, 1.15, TEAL, width=1.5)
+        triangle(slide, 12.2, 1.35, 0.55, RED, rotation=15)
+        dot_grid(slide, 0.28, H - 0.66)
 
 
 def box(slide, x, y, w, h, fill=None, line=None, line_w=STROKE,
@@ -121,7 +191,7 @@ def line(slide, x1, y1, x2, y2, color=GREY, width=STROKE, head=False, dash=False
 
 NOTES = []          # (slide, lines, fixed seconds or None); timing added in main()
 WPM = 125           # speaking rate used for the timing markers
-TARGET_END = 9 * 60 + 45   # slide 23 ends here (seconds); the rest is short pauses
+TARGET_END = 9 * 60 + 50   # last slide ends here (seconds); the rest is short pauses
 
 
 def notes(slide, body: str, seconds=None) -> None:
@@ -296,6 +366,19 @@ def ghost(slide, x, pct=45):
 
 
 # ---------------------------------------------------------------- slides
+def s00(prs):
+    s = new_slide(prs)
+    text(s, M, 1.0, 7.0, 2.6, ["When Data", "Becomes", "Commands"], size=54, bold=True,
+         line_spacing=0.95)
+    text(s, M, 3.75, 7.0, 0.5, "Prompt injection against AI email assistants", size=24,
+         color=GREY_TEXT)
+    text(s, M, 5.25, 6.0, 0.45, "Khaled Elsissi", size=24, bold=True)
+    text(s, M, 5.7, 6.0, 0.4, "Information Security", size=20, color=GREY_TEXT)
+    notes(s, """
+    (Pause, let the title sit.) Hi, I'm Khaled. My project is about something already in your inbox.
+    """, seconds=5)
+
+
 def s01(prs):
     s = new_slide(prs)
     sentence(s, "Your email has a new reader.")
@@ -413,7 +496,7 @@ def s08(prs):
         if i < 3:
             text(s, x + d, cy - 0.5, step - d, 1.0, "=" if i == 2 else "+", size=48,
                  bold=True, color=GREY_TEXT, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-    small(s, "“Lethal trifecta”, Simon Willison", 6.65, size=16)
+    small(s, "“Lethal trifecta”, Simon Willison", 6.2, size=16)
     notes(s, """
     Simon Willison calls this the lethal trifecta.
     One: the AI can see your private data. Two: it reads content from strangers, like emails. Three: it has a way to send data out.
@@ -428,7 +511,7 @@ def s09(prs):
     # attacker envelope flying into the box
     envelope(s, M, 4.3, w=1.0)
     line(s, M + 1.15, 4.63, 3.05, 4.63, color=RED, head=True)
-    bx, by, bw, bh = 3.3, 2.9, 8.9, 3.7
+    bx, by, bw, bh = 3.3, 2.9, 8.6, 3.5
     box(s, bx, by, bw, bh, line=GREY, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.05)
     text(s, bx + 0.4, by + 0.25, 4, 0.5, "MailPilot", size=24, bold=True)
     iy = by + 1.15
@@ -716,21 +799,38 @@ def s23(prs):
     """)
 
 
-SLIDES = [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12,
+SLIDES = [s00, s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12,
           s13, s14, s15, s16, s17, s18, s19, s20, s21, s22, s23]
+
+
+STORY = {2, 5, 24}   # inbox slides: same decor so they rhyme
+DEMO = 12
+
+
+def variant_for(n):
+    if n == 1:
+        return "title"
+    if n == DEMO:
+        return "dark"
+    if n in STORY:
+        return "D"
+    others = [k for k in range(2, len(SLIDES) + 1) if k not in STORY and k != DEMO]
+    return "ABC"[others.index(n) % 3]
 
 
 def main() -> None:
     prs = Presentation()
     prs.slide_width = Inches(W)
     prs.slide_height = Inches(H)
-    for f in SLIDES:
+    for n, f in enumerate(SLIDES, 1):
+        CURRENT["variant"] = variant_for(n)
         f(prs)
     rows, words = write_notes()
     prs.save(OUT)
     print(f"wrote {OUT} ({len(prs.slides)} slides, {words} spoken words excl. demo)")
     for i, (marker, dur, w, demo) in enumerate(rows, 1):
-        print(f"{i:2d} {marker:14s} {dur:3d}s {'demo' if demo else str(w) + ' words'}")
+        print(f"{i:2d} {variant_for(i):5s} {marker:14s} {dur:3d}s "
+              f"{'fixed' if demo else ''} {w} words")
 
 
 if __name__ == "__main__":
