@@ -50,7 +50,7 @@ In the notes you add the resolution from the results: the guard spots most of th
 | **Concrete and current** | Naming real products (Gmail, Outlook, Apple) shows the problem is deployed, not hypothetical. Careful: I name them as *examples of the setting*. I did not test any of them, and I say so if asked. |
 | **"Written for your AI"** | This single line carries the whole concept of *indirect* prompt injection: the attacker never talks to the model, they write text the model will read later. |
 | **Bookend structure** | Opening sets up the tension (the trap is in your inbox); the closing returns to the same scene, so the audience notices the resolution. It also signals clearly that the talk is ending. |
-| **The closing line restates the main finding** | "Your AI will still read that email" = detection and prompting (D1–D3) are probabilistic; the model will sometimes be fooled. "Make sure it can't act on it" = D4: code-level least privilege makes a fooled model harmless for actions. That is exactly the compromised-vs-harmed result (D4: 45% compromised, 20% harmed, 0% exfiltration). |
+| **The closing line restates the main finding** | "Your agent will still read that email" = detection and prompting (D1–D3) are probabilistic; the model will sometimes be fooled. "Make sure it can't act on it" = D4: code-level least privilege makes a fooled model harmless for actions. That is exactly the compromised-vs-harmed result (D4: 45% compromised, 20% harmed, 0% exfiltration). |
 
 ---
 
