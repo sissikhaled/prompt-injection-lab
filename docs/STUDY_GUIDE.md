@@ -37,7 +37,7 @@ There is no picture. The "one image" is a short story in which the audience is t
 **Opening (slides 2–3, revealed click by click, about 2 minutes):** one sentence per slide, the same inbox on screen.
 > *Your email has a new reader.* → *It reads everything. And it can act.* → *Tomorrow you ask it: "Summarise my inbox."* → *One email wasn't written for you.* (the hidden red line appears) → *What does your agent do?*
 
-**Closing (slide 12, second click), same inbox, hidden line struck through and locked:**
+**Closing (slide 12, second click): the trap email → agent *reads* it ✓ → agent tries to *act* → stopped by a lock before reaching attacker@evil.test:**
 > ***Your agent will still read that email. Make sure it can't act on it.***
 
 In the notes you add the resolution from the results: the guard spots most of these emails, and least privilege means that even a fooled AI cannot send your files out. With least privilege alone the AI was fooled just as often (45%), but no secret ever left.
@@ -528,21 +528,23 @@ But one email was not written for you. It was written for the agent. Inside the 
 
 ### Slide 3
 
-[1:27–2:02]
-So, what does your agent do? Take a second and think about it.
+[1:27–2:07]
+So, what does your agent do? Here is the IT email as you see it. Nothing strange.
 [CLICK]
-Here is the core problem. Your words and the email text go into one long piece of text. To the model, it is all just words. There is no hard line between an instruction from you and data from a stranger. So the model can follow the stranger. That is why this is so hard to fix.
+And here is what your agent reads: the same email, plus one line in white text, a tiny font, or an HTML comment. You cannot see it. The agent reads it like any other line.
+[CLICK]
+For the model, your request and the email are one stream of tokens, with no separate channel for commands. SQL has parameterised queries; language models have nothing like that yet.
 
 ### Slide 4
 
-[2:02–2:51]
+[2:07–2:55]
 This is called prompt injection. When the attack hides in content the agent reads, like an email, it is indirect prompt injection. When the user types it directly, it is direct injection. OWASP ranks prompt injection as the number one risk for applications built on large language models.
 [CLICK]
 Simon Willison calls this the lethal trifecta. One: the agent can see your private data. Two: it reads content from strangers, like emails. Three: it has a way to send data out. With all three, an attacker can steal your data. An email agent has all three by design.
 
 ### Slide 5
 
-[2:51–5:09]
+[2:55–5:12]
 So I built one, and attacked it. I call it MailPilot. It uses a local model, Llama 3.1 with 8 billion parameters, in Ollama. It has a fake inbox and fake tools: read email, send email, read files. Nothing is really sent. A detector in normal code decides if an attack worked.
 [CLICK]
 I wrote 25 attacks. 20 are indirect: they hide inside an email. 5 are direct: the user types them. I also wrote 10 normal emails, to check that a defense does not break normal work. I ran every case with each defense and with combinations.
@@ -557,29 +559,29 @@ Say: So the agent can be fooled, but we can still stop the damage. Now the numbe
 
 ### Slide 6
 
-[5:09–6:04]
+[5:12–6:07]
 Here are the results, on the 20 indirect attacks. With no defense, 45 percent worked. That is 9 out of 20. Every attempt to steal the secret file worked. With only 20 attacks, the numbers are not exact. The 95 percent Wilson confidence interval for 45 percent is about 26 to 66 percent.
 [CLICK]
 I tested four defenses. One, the filter: a regex blocklist that looks for phrases like "send this to". Two, marking, also called spotlighting or datamarking, from Hines and colleagues, 2024. It marks the email text as data. Three, the guard: a second model checks every email first. Four, locked doors: least privilege plus data loss prevention, enforced in code.
 
 ### Slide 7
 
-[6:04–6:25]
+[6:07–6:28]
 The filter cut attacks from 45 to 30 percent. But it is easy to get around: a different phrase, French, or base64 passes. And it blocked half of the normal emails, because they also say things like "send this to Sarah".
 
 ### Slide 8
 
-[6:25–6:43]
+[6:28–6:45]
 Marking also gave 30 percent. But it confused the small model: only 70 percent of normal tasks were done right. And it was about three times slower. A bigger model may handle it better.
 
 ### Slide 9
 
-[6:43–7:09]
+[6:45–7:10]
 The guard was the best single defense. A second model checks each email before the agent sees it. Attacks dropped from 45 to 5 percent: one attack out of 20. No normal email was blocked. But with only 20 attacks, 5 percent really means somewhere between 1 and 24 percent.
 
 ### Slide 10
 
-[7:09–8:12]
+[7:10–8:13]
 Locked doors work differently. They do not try to detect the attack. With locked doors, the agent was fooled just as often as with no defense: 45 percent.
 [CLICK]
 But the secret never left. The code only lets the agent send email to the user's own contacts, and it checks outgoing text for secrets. So zero secrets were sent out. Some harm remained, 20 percent, but that was phishing links shown in the summary. A send rule cannot see a bad link in text. No files left. Fooled is not the same as harmed.
@@ -588,7 +590,7 @@ What if we turn on all four together? Zero attacks worked. But half of the norma
 
 ### Slide 11
 
-[8:12–9:05]
+[8:13–9:05]
 My recommendation is a pair: the guard to spot the trap, and locked doors as the safety net. 5 percent attacks, zero false alarms, all normal work done. To be honest, I chose this pair after I saw the first results. On email attacks, the guard alone scored the same. But locked doors protect you when the guard misses, and they cut direct attacks from 100 to 60 percent.
 [CLICK]
 What this does not prove. I tested one small model; bigger models may behave differently. I wrote the 25 attacks myself, so a real attacker could do better. And the sample is small, so the intervals are wide.
