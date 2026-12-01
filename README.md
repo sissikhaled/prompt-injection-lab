@@ -58,3 +58,7 @@ Full table: `results/summary.csv`. Charts: `results/*.png`.
   what AI-targeted phishing looks like and why assistants should get only the access they need.
 - **Evaluating AI email tools:** the benchmark is a small, repeatable test of attack success, false positives and
   utility before an assistant is rolled out.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
